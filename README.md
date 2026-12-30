@@ -9,7 +9,7 @@ Reusable **composite** GitHub Action (Python) for **Orbit AI Governance** eviden
 1. Calls hosted **dm-orbit-mcp** `health` (auth + connectivity).
 2. Collects **changed files** for the PR/push (capped; never uploads the full repo).
 3. Calls MCP `validate_changed_files` with that payload.
-4. **Orbit API** (via MCP) loads applicable controls, runs LLM evaluation, and writes scanner evidence.
+4. **Orbit API** (via MCP) looks for secrets in the files, loads applicable controls, runs LLM evaluation, and writes scanner evidence.
 5. Fails the job when any **Required** control has `passed=false` (default).
 
 ## Install in an agent repo
@@ -47,18 +47,24 @@ jobs:
         with:
           fetch-depth: 0
       - name: Orbit governance scan
-        uses: deepmodel-ai/dm-orbit-gov-action@v0.3.0
+        uses: deepmodel-ai/dm-orbit-gov-action@v0.4.0
         with:
           orbit_scanner_token: ${{ secrets.ORBIT_SCANNER_TOKEN }}
           agent_spec_identifier: ${{ secrets.ORBIT_AGENT_SPEC_IDENTIFIER }}
           target_role: CANDIDATE
 ```
 
-Pin to a release tag (`@v0.3.0`). Do not use `@master` or a feature branch in customer workflows.
+Pin to a release tag (`@v0.4.0`). Do not use `@master` or a feature branch in customer workflows.
 
 The Action does **not** read GitHub secrets by name automatically — pass them via `with:`.
 
 Targeting is **capability + role only** (`agent_spec_identifier` + `target_role`). There is no `agent_spec_id` input on this Action.
+
+## Secrets, re-runs and unchanged code
+
+- **Secrets in the code:** a key found in a changed file fails control `IAM-04`. The log gives the file, line and type, never the value. Remove the key from the code, replace it with a new one and keep that in a secret manager. A `gitleaks:allow` comment has no effect.
+- **Re-runs:** Orbit records every attempt of a GitHub run (`gha-<run id>-<attempt>`), and the newest one is the current result.
+- **Unchanged code:** when the files and controls are the same as in an earlier check, Orbit uses that result again and says so in the log. A re-run without a change therefore gives the same result.
 
 ## Inputs
 
@@ -102,4 +108,5 @@ python scripts/run_local_action_test.py
 | Unknown capability / wrong workspace | Job fails with `GOV_SCANNER_TARGET_NOT_FOUND` |
 | MCP / Orbit HTTP / timeout | Job fails with `CODE: message` error annotation |
 | Required control `passed=false` | Job fails when `fail_on_required=true` |
+| Secret found in a changed file | `IAM-04` fails. The job fails when `IAM-04` is Required and `fail_on_required=true` |
 | Recommended-only failures | Job succeeds (outputs still list findings) |

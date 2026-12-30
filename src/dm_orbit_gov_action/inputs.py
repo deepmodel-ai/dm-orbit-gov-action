@@ -19,6 +19,21 @@ def parse_bool(raw: str, default: bool) -> bool:
     raise ValueError(f"Invalid boolean value: {raw!r}")
 
 
+def scan_id_for(run_id: str, run_attempt: str) -> str | None:
+    """The scan's name in Orbit, with the attempt number: a GitHub re-run keeps its run ID."""
+    if not run_id:
+        return None
+    return f"gha-{run_id}-{run_attempt}" if run_attempt else f"gha-{run_id}"
+
+
+def run_url_for(server_url: str, repository: str, run_id: str, run_attempt: str) -> str | None:
+    """The link to this attempt of the run. Without an attempt number it opens the latest one."""
+    if not repository or not run_id:
+        return None
+    run_url = f"{server_url}/{repository}/actions/runs/{run_id}"
+    return f"{run_url}/attempts/{run_attempt}" if run_attempt else run_url
+
+
 def read_run_options() -> RunOptions:
     orbit_scanner_token = (os.environ.get("INPUT_ORBIT_SCANNER_TOKEN") or "").strip()
     if not orbit_scanner_token:
@@ -31,10 +46,11 @@ def read_run_options() -> RunOptions:
     source = (os.environ.get("INPUT_SOURCE") or "ci").strip().lower()
     commit_sha = (os.environ.get("GITHUB_SHA") or "").strip()
     run_id = (os.environ.get("GITHUB_RUN_ID") or "").strip()
-    scan_id = f"gha-{run_id}" if run_id else None
+    run_attempt = (os.environ.get("GITHUB_RUN_ATTEMPT") or "").strip()
+    scan_id = scan_id_for(run_id, run_attempt)
     server_url = (os.environ.get("GITHUB_SERVER_URL") or "https://github.com").rstrip("/")
     repository = (os.environ.get("GITHUB_REPOSITORY") or "").strip()
-    run_url = f"{server_url}/{repository}/actions/runs/{run_id}" if repository and run_id else None
+    run_url = run_url_for(server_url, repository, run_id, run_attempt)
 
     agent_spec_identifier = (os.environ.get("INPUT_AGENT_SPEC_IDENTIFIER") or "").strip()
     target_role = (os.environ.get("INPUT_TARGET_ROLE") or "CANDIDATE").strip().upper() or "CANDIDATE"
