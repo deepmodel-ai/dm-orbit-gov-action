@@ -96,6 +96,8 @@ def run() -> None:
 
         log_failed_controls(results)
         ok = result.get("ok")
+        if result.get("message"):
+            info(f"Orbit: {result['message']}")
         info(
             f"Done. ok={ok} controls_evaluated={controls_evaluated} "
             f"required_failed={required_failed} tier={tier}"
